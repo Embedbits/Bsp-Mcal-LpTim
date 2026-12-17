@@ -104,7 +104,7 @@ static void UtLpTim_InitNominal( lpTim_Period_us_t period )
     lpTimConfig.Period   = period;
 
     Rcc_Set_PeriphActive_ExpectAndReturn( RCC_PERIPH_LPTIM1_PCLK3, RCC_REQUEST_OK );
-    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_LPTIM1_PCLK3, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_LPTIM1_PCLK3, LPTIM_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphClk_IgnoreArg_periphClk();
     Rcc_Get_PeriphClk_ReturnThruPtr_periphClk( &clkHz );
     Nvic_Set_PeriphIrq_Handler_ExpectAnyArgsAndReturn( NVIC_REQUEST_OK );
@@ -142,7 +142,7 @@ void Ut_LpTim_Get_ModuleVersion_ReturnsVersion( void )
  *
  * \par Expected results
  * LpTim_Get_DefaultConfig() returns LPTIM_REQUEST_OK, the time base mode, the continuous start
- * mode and no callback; LPTIM_REQUEST_ERROR for a NULL pointer.
+ * mode and no callback; LPTIM_REQUEST_ERROR for an LPTIM_NULL_PTR pointer.
  */
 void Ut_LpTim_Get_DefaultConfig_Nominal( void )
 {
@@ -152,7 +152,7 @@ void Ut_LpTim_Get_DefaultConfig_Nominal( void )
     TEST_ASSERT_EQUAL( LPTIM_MODE_TIMEBASE, lpTimConfig.Mode );
     TEST_ASSERT_EQUAL( LPTIM_START_CONTINUOUS, lpTimConfig.StartMode );
     TEST_ASSERT_NULL( lpTimConfig.Callback );
-    TEST_ASSERT_EQUAL( LPTIM_REQUEST_ERROR, LpTim_Get_DefaultConfig( NULL ) );
+    TEST_ASSERT_EQUAL( LPTIM_REQUEST_ERROR, LpTim_Get_DefaultConfig( LPTIM_NULL_PTR ) );
 }
 
 
@@ -176,14 +176,14 @@ void Ut_LpTim_Init_Nominal_ReturnsOk( void )
 
 
 /**
- * \brief Verifies a NULL configuration pointer is rejected.
+ * \brief Verifies an LPTIM_NULL_PTR configuration pointer is rejected.
  *
  * \par Expected results
- * LpTim_Init( NULL ) returns LPTIM_REQUEST_ERROR without touching the RCC / NVIC modules.
+ * LpTim_Init( LPTIM_NULL_PTR ) returns LPTIM_REQUEST_ERROR without touching the RCC / NVIC modules.
  */
 void Ut_LpTim_Init_NullConfig_ReturnsError( void )
 {
-    TEST_ASSERT_EQUAL( LPTIM_REQUEST_ERROR, LpTim_Init( NULL ) );
+    TEST_ASSERT_EQUAL( LPTIM_REQUEST_ERROR, LpTim_Init( LPTIM_NULL_PTR ) );
 }
 
 
@@ -695,7 +695,7 @@ void Ut_LpTim_Set_EncoderConfig_Nominal_SetsCcmr1( void )
     lpTimConfig.Mode     = LPTIM_MODE_ENCODER;
 
     Rcc_Set_PeriphActive_ExpectAndReturn( RCC_PERIPH_LPTIM1_PCLK3, RCC_REQUEST_OK );
-    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_LPTIM1_PCLK3, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_LPTIM1_PCLK3, LPTIM_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphClk_IgnoreArg_periphClk();
     Rcc_Get_PeriphClk_ReturnThruPtr_periphClk( &clkHz );
     Nvic_Set_PeriphIrq_Handler_ExpectAnyArgsAndReturn( NVIC_REQUEST_OK );
@@ -731,7 +731,7 @@ void Ut_LpTim_Set_EncoderConfig_Running_ReturnsError( void )
     lpTimConfig.Mode     = LPTIM_MODE_ENCODER;
 
     Rcc_Set_PeriphActive_ExpectAndReturn( RCC_PERIPH_LPTIM1_PCLK3, RCC_REQUEST_OK );
-    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_LPTIM1_PCLK3, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_LPTIM1_PCLK3, LPTIM_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphClk_IgnoreArg_periphClk();
     Rcc_Get_PeriphClk_ReturnThruPtr_periphClk( &clkHz );
     Nvic_Set_PeriphIrq_Handler_ExpectAnyArgsAndReturn( NVIC_REQUEST_OK );
