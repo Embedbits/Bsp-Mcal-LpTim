@@ -13,7 +13,11 @@ This README is the landing page and the **specification of the interface** (mast
 own README with everything that is specific to the family: the instances of the device, their settings and the status of
 the implementation.
 
-> **Status: design.** No implementation exists yet, the interface below is a proposal. Stories and branches follow.
+> **Status: STM32H5 and STM32H7 implemented** (branches `Dev/STM32H5`, `Dev/STM32H7`). Unit tests (Unity + CMock +
+> RegMem) run on all 12 STM32H5 lines and on 7 STM32H7 lines (also STM32H7R / STM32H7S), the STM32H7 integration tests
+> pass on NUCLEO-H7A3ZI-Q and NUCLEO-H755ZI-Q. The STM32H7 specifics (the older LPTIM of the classic lines, the register
+> write rules and the errata) are in the chapter "STM32H7 implementation". The other families are still a proposal,
+> their stories and branches follow.
 
 ---
 
@@ -84,9 +88,9 @@ master.
 
 | Family | Branch | Instances | Status |
 |---|---|---|---|
-| STM32H5 | `Dev/STM32H5` | `LPTIM1` ... `LPTIM6` (STM32H503: `LPTIM1`; STM32H523 / H533 / H543 / H553: `LPTIM1`, `LPTIM2`). Two channels, encoder mode, input capture and DMA requests on `LPTIM1` - `LPTIM3`, `LPTIM5`, `LPTIM6`; `LPTIM4` has no channels, no encoder mode and no DMA | planned (first) |
+| STM32H5 | `Dev/STM32H5` | `LPTIM1`, `LPTIM2` on STM32H503 / H523 / H533 / H543 / H553; `LPTIM1` ... `LPTIM6` on STM32H562 and later. Two channels, encoder mode, input capture and DMA requests on `LPTIM1` - `LPTIM3`, `LPTIM5`, `LPTIM6`; `LPTIM4` has no channels, no encoder mode and no DMA | implemented |
 | STM32U5 | `Dev/STM32U5` | `LPTIM1` ... `LPTIM4` | planned |
-| STM32H7 | `Dev/STM32H7` | `LPTIM1` ... `LPTIM5` | planned |
+| STM32H7 | `Dev/STM32H7` | `LPTIM1` ... `LPTIM5` (`LPTIM1` ... `LPTIM3` on STM32H7A3 / H7B0 / H7B3). Classic lines: the older LPTIM with the single output, the encoder mode on `LPTIM1` / `LPTIM2`; STM32H7R / STM32H7S: `LPTIM1` ... `LPTIM3` as STM32H5, `LPTIM4` / `LPTIM5` with the single output (see "STM32H7 implementation") | implemented |
 | STM32G4 | `Dev/STM32G4` | `LPTIM1` | planned |
 | STM32L4 | `Dev/STM32L4` | `LPTIM1`, `LPTIM2` | planned |
 | STM32F7 | `Dev/STM32F7` | `LPTIM1` | planned |
@@ -252,6 +256,7 @@ lpTimConfig.Mode     = LPTIM_MODE_PULSE_COUNTER;
 - **Nvic** - interrupts of the instances (and the wake-up lines through the EXTI module where needed)
 - **Gpio** - output, input, trigger and external clock pins
 - **Gpdma** - DMA requests of the update and capture events (where the instance has them)
+- **Exti** - the direct wake-up line of the instance (STM32H7: enabled for a clock source that runs in Stop mode)
 - **RAL (Register Abstraction Layer)** - used internally to access the registers
 
 All mandatory RCC, NVIC and GPIO configurations are handled internally.
@@ -318,6 +323,87 @@ target_link_libraries( User_Lib PRIVATE LpTim_Lib )
 1. Link `LpTim_Lib` to your CMake library.
 2. Include `LpTim_Port.h` in your project.
 3. Configure the module as needed for your hardware.
+
+---
+
+## STM32H7 implementation
+
+Branch `Dev/STM32H7`, library `LpTim_Lib`. The port of the STM32H5 module (the same `LpTim_Port.h`; RM0433, RM0399, RM0455,
+RM0468, RM0477 chapter Low-power timer). Status: implemented. The unit tests (47 cases) pass on STM32H723, H743, H755, H7A3,
+H7B3, H7R3 and H7S7. The integration tests (6 cases on `LPTIM1`: initialization, start / stop / restart, period, one-shot
+timeout, periodic update interrupt, features of the variant) pass on NUCLEO-H7A3ZI-Q and NUCLEO-H755ZI-Q; the firmware also
+builds for STM32H723 and STM32H7S3.
+
+### Not verified
+
+- NUCLEO-H723ZG: not run yet (the board was busy with another integration run).
+- The LPTIM of STM32H7R / STM32H7S (channels, input capture, repetition counter, DMA requests, the single output of `LPTIM4` /
+  `LPTIM5`) is verified by the unit tests only (NUCLEO-H7S3L8 is not on the IT agent).
+- The wake-up from Stop mode, the encoder mode, the pulse counter, the external trigger and the pins (no wiring on the boards)
+  are verified by the unit tests only.
+
+### Two LPTIM variants
+
+| Lines | Instances | Features |
+|---|---|---|
+| STM32H723 / H725 / H730 / H733 / H735, H742 / H743 / H745 / H747 / H750 / H753 / H755 / H757 | `LPTIM1` ... `LPTIM5` | Older LPTIM (`LPTIM_IER`, `LPTIM_CMP`): the single output as the channel 1 (PWM / output compare), no capture / compare channels, no input capture, no repetition counter, no DMA requests; the encoder mode on `LPTIM1` / `LPTIM2` only |
+| STM32H7A3 / H7B0 / H7B3 | `LPTIM1` ... `LPTIM3` | As the line above |
+| STM32H7R3 / H7R7 / H7S3 / H7S7 | `LPTIM1` ... `LPTIM5` | `LPTIM1` ... `LPTIM3`: the LPTIM of STM32H5 (two channels, input capture, encoder mode, repetition counter, DMA requests of the update and the capture events); `LPTIM4` / `LPTIM5`: the single output (`LPTIM_CFGR.WAVPOL`, `LPTIM_CCR1`), no channels, no encoder mode, no DMA requests |
+
+- **Missing features return an error** (user decision 2026-11-03 for the older IP): the channel 2, the input capture and its
+  filter (`LpTim_Set_InputFilter`, `LpTim_Get_Capture`), `LpTim_Set_Repetition` (older LPTIM), the DMA requests, the encoder
+  mode (`LpTim_Init` rejects `LPTIM_MODE_ENCODER` on an instance without it), the events an instance does not have
+  (`LpTim_Set_IrqActive` / `LpTim_Set_IrqInactive`: the channel events without channels, the direction events without the
+  encoder mode).
+- **Events of the older LPTIM.** `LPTIM_EVENT_UPDATE` is the auto-reload match (`ARRM`, no repetition counter),
+  `LPTIM_EVENT_COMPARE_1` the compare match (`CMPM`); STM32H7R / STM32H7S use the update event `UE` and `CC1IF` as STM32H5.
+- **Kernel clock.** `LPTIM_CLK_SRC_LPTIMx_<source>`: `LPTIM1` from PCLK1, `LPTIM2` ... `LPTIM5` from PCLK4, PLL2 P, PLL3 R,
+  LSE, LSI and per_ck (`LPCLK`). `LpTim_Init` rejects a source of another instance. `LPTIM3` ... `LPTIM5` of the classic lines
+  share one kernel clock selection (`LPTIM345SEL`), `LPTIM2` / `LPTIM3` and `LPTIM4` / `LPTIM5` of STM32H7R / STM32H7S one each:
+  the Rcc module rejects a different source for an instance while the other one of the pair uses another one.
+- **Wake-up from Stop mode.** For a source that runs in Stop mode (LSE, LSI, per_ck) `LpTim_Init` enables the direct EXTI
+  line of the instance (`EXTI_LINE_LPTIM1` ... `EXTI_LINE_LPTIM5`, Exti module, interrupt mode); `LpTim_Deinit` disables it.
+- **Pins.** `LpTim_Pins.h` is generated from the STM32CubeMX database (a block per family, `work/LpTim/gen_lptim_pins_h7.py`):
+  the output list holds `CH1` / `CH2` and the single output `OUT` (the channel 1), the input list `IN1` / `IN2`, the trigger
+  list `ETR`, the external clock list `IN1`. `LPTIM3` ... `LPTIM5` of the classic lines have only the output pin (their inputs
+  and trigger are internal signals).
+- **Interrupt.** The routine ends with `__DSB()` (Cortex-M4 of the dual-core lines, rule of the project).
+
+### Register write rules
+
+The module follows the rules of the reference manuals: `LPTIM_CFGR` (and `LPTIM_IER` of the older LPTIM) is written only with
+the instance disabled, `LPTIM_ARR`, `LPTIM_CMP` / `LPTIM_CCRx`, `LPTIM_RCR` and `LPTIM_DIER` only with the instance enabled and
+each write confirmed by its flag (`ARROK`, `CMPOK` / `CMPxOK`, `REPOK`, `DIEROK`, also the DMA request bits), `LPTIM_CCMR1` is
+written once per change. The instance is never disabled by clearing `LPTIM_CR.ENABLE` (erratum below): the RCC reset disables
+it and the module writes its configuration again (a register image of the module). Therefore:
+
+- `LpTim_Set_Stop` resets and restores the instance: the period, the prescaler, the channels, the trigger and the enabled
+  events are kept, the counter starts from 0 at the next `LpTim_Set_Start`.
+- `LpTim_Set_ChannelConfig`, `LpTim_Set_Trigger`, `LpTim_Set_InputFilter` and `LpTim_Set_EncoderConfig` are accepted on a
+  stopped instance only (as STM32H5) and applied by the reset and restore.
+- **Older LPTIM:** `LpTim_Set_IrqActive` / `LpTim_Set_IrqInactive` are applied by the reset and restore as well and are rejected
+  on a running instance (STM32H7R / STM32H7S: written live with the `DIEROK` confirmation).
+- **Single output PWM.** The single output is set while `LPTIM_CNT` exceeds `LPTIM_CMP` and reset at the auto-reload match
+  (`WAVPOL` inverts it for the low polarity): `LPTIM_CMP = ARR - duty x (ARR + 1)`, the active part limited to 1 ... ARR
+  counter steps (`LPTIM_CMP` must be smaller than `LPTIM_ARR`, no 0 % / 100 %). The channels of STM32H7R / STM32H7S use
+  `LPTIM_CCRx = duty x (ARR + 1)` as STM32H5.
+- **Encoder mode.** The active edge selects the encoder sub-mode (`LPTIM_CFGR.CKPOL`: rising edge = sub-mode 1, falling edge
+  = sub-mode 2), the filter is `LPTIM_CFGR.CKFLT`. The direction events update the direction of `LpTim_Get_EncoderDirection`
+  in the interrupt; `LpTim_Task` updates it only for an instance without an enabled interrupt.
+- **Pulse counter.** As STM32H5 the counter is clocked by the input 1 (`LPTIM_CFGR.CKSEL`): the register writes of the
+  instance are confirmed only with pulses on the input.
+
+### Device errata
+
+| Erratum | Lines | Handling |
+|---|---|---|
+| Device may remain stuck in LPTIM interrupt when entering Stop mode | all (ES0392 Rev 15 2.17.1, ES0445 Rev 6 2.17.1, ES0478 Rev 12 2.12.1, ES0491 Rev 9 2.15.1, ES0596 Rev 10 2.12.1) | `LPTIM_CR.ENABLE` is never cleared, the instance is reset by the RCC (initialization, stop, deinitialization, reconfiguration) |
+| Device may remain stuck in LPTIM interrupt when clearing event flag | classic lines (ES0392 2.17.2, ES0445 2.17.2, ES0478 2.12.2, ES0491 2.15.2) | the interrupt clears only the flags of the enabled events, `LpTim_Task` clears no flag of an instance with an enabled interrupt; the write confirmation flags are cleared by the write protocol outside the interrupt (as the STM32Cube HAL) |
+| LPTIM events and PWM output are delayed by one kernel clock cycle | classic lines except STM32H7A3 / H7B0 / H7B3 (ES0392 2.17.3, ES0445 2.17.3, ES0491 2.15.3) | the single output PWM keeps at least one active and one inactive counter step (no 0 % / 100 %) |
+| ARRM and CMPM flags are not set when APB clock is slower than kernel clock | STM32H7R / STM32H7S (ES0596 2.12.2) | documented at `LpTim_Set_Repetition`: in the one-shot mode with an odd repetition value `LPTIM_ARR` and `LPTIM_CCRx` shall be at least the kernel clock / (2 x APB clock) |
+| Interrupt status flag is cleared by hardware upon writing its corresponding bit in LPTIM_DIER register | STM32H7R / STM32H7S (ES0596 2.12.3) | no workaround; a pending flag of an event that is enabled or disabled is lost (documented) |
+
+Tickets: Bug AB#2436 (STM32H7 errata), the deviations of the STM32H5 module from the reference manual: Bug AB#2400.
 
 ---
 
